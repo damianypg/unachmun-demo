@@ -1,0 +1,32 @@
+/* Estilos base de la plataforma (fase 2). Equivalen al <style> de cada maqueta en maqueta/fase2/. */
+@import "../../../marca/tokens.css";
+
+body:has(.f2) { background: #EEF2F6; }
+.f2 {
+  position: relative;
+  min-height: 100vh;
+  background: #EEF2F6;
+  color: #042341;
+  font-family: var(--ff-opensans-f2), system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.45;
+}
+.f2 a { color: #00306F; }
+.f2 a:hover { color: #0070B0; }
+.f2 button, .f2 input, .f2 select, .f2 textarea { font-family: inherit; }
+.f2 button { cursor: pointer; }
+.f2 button:disabled { cursor: not-allowed; }
+.f2 :is(button, a, input, select, textarea, summary):focus-visible { outline: 3px solid #C9A064; outline-offset: 2px; }
+.f2 .cartel { transition: transform .12s ease; }
+.f2 .cartel:active { transform: translateY(1px); }
+.f2 .placa { transition: transform .25s cubic-bezier(.2,.8,.2,1), box-shadow .25s; }
+.f2 .palo { transition: height .25s cubic-bezier(.2,.8,.2,1); }
+.f2 .fila:hover { background: #F5F8FB; }
+.f2 .sr-only { position: absolute; left: 0; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.f2 .bandera { border-radius: 2px; box-shadow: 0 0 0 1px rgba(4,35,65,.18); object-fit: cover; flex: none; }
+.f2 .campo { min-height: 48px; padding: 0 14px; border: 1px solid #9FB2C6; border-radius: 4px; background: #FBFCFD; font: inherit; color: #042341; box-sizing: border-box; }
+.f2 textarea.campo { padding: 10px 14px; min-height: 96px; resize: vertical; }
+.f2 select.campo { padding-right: 8px; }
+@media (prefers-reduced-motion: reduce) {
+  .f2 .cartel, .f2 .placa, .f2 .palo { transition: none; }
+}

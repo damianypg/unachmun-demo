@@ -1,0 +1,30 @@
+/*
+ * Tokens de marca de la plataforma de comités (fase 2).
+ * NOTA: FASE2-plataforma.md menciona marca/tokens.css como existente, pero no estaba en el repositorio.
+ * Los colores de comité salen de la maqueta aprobada (maqueta/fase2/Organizador.dc.html).
+ * Si el archivo original aparece, reemplazar estos valores y volver a correr el seed (prisma/seed.ts los lee de aquí).
+ */
+:root {
+  --comite-1: #0D4F8B;
+  --comite-2: #12263F;
+  --comite-3: #4A3A16;
+  --comite-4: #1B0527;
+  --comite-5: #1E2B2F;
+  --comite-6: #0F4C4C;
+  --comite-7: #12352B;
+  --comite-8: #000000;
+  --comite-9: #540303;
+
+  /* Interfaz (solo modo claro) */
+  --f2-fondo: #EEF2F6;
+  --f2-superficie: #FBFCFD;
+  --f2-texto: #042341;
+  --f2-texto-2: #4C6178;
+  --f2-primario: #00306F;
+  --f2-oro: #C9A064;
+  --f2-oro-texto: #8A6420;
+  --f2-alerta: #B4531F;
+  --f2-borde: #D5DEE7;
+  --f2-borde-2: #B8C7D6;
+  --f2-linea: #E3EAF1;
+}

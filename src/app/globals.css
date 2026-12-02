@@ -1,0 +1,16 @@
+/* Sin el "preflight" de Tailwind, igual que la web real (la maqueta se hizo sobre los estilos por defecto del navegador). */
+@layer theme, base, components, utilities;
+@import "tailwindcss/theme.css" layer(theme);
+@import "tailwindcss/utilities.css" layer(utilities);
+
+@theme inline {
+  --font-anton: var(--ff-anton), sans-serif;
+  --font-playfair: var(--ff-playfair), serif;
+  --font-cinzel: var(--ff-cinzel), serif;
+  --font-sans: var(--ff-opensans), system-ui, sans-serif;
+}
+
+@layer base {
+  body { margin: 0; background: #EEF2F6; }
+  a:focus-visible, button:focus-visible { outline: 2px solid #C9A064; outline-offset: 3px; }
+}
