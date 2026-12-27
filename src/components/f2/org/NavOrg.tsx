@@ -8,14 +8,15 @@ const ITEMS: [string | null, string][] = [
   ["personas", "Personas"],
   ["asignacion", "Asignación de países"],
   ["premiaciones", "Premiaciones"],
+  ["amonestaciones", "Amonestaciones"],
   ["bitacora", "Bitácora"],
 ];
 
-export function NavOrg() {
+export function NavOrg({ amonestaciones }: { amonestaciones: boolean }) {
   const seg = useSelectedLayoutSegment();
   return (
     <nav aria-label="Secciones" className="flex flex-wrap gap-0.5">
-      {ITEMS.map(([s, texto]) => {
+      {ITEMS.filter(([s]) => s !== "amonestaciones" || amonestaciones).map(([s, texto]) => {
         const on = seg === s;
         return (
           <Link

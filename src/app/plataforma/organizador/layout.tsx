@@ -19,7 +19,7 @@ export default function LayoutOrganizador({ children }: { children: React.ReactN
             <header className="border-b border-[#D5DEE7] bg-[#FBFCFD]">
               <div className="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-5 gap-y-3 px-6 py-3">
                 <div className="font-anton text-[22px] tracking-[.02em]">UNACHMUN IV</div>
-                <NavOrg />
+                <NavOrg amonestaciones={puede(yo, "amonestacion.ver")} />
                 <div className="flex-1" />
                 <MenuPersona iniciales={inicialesPersona(yo.nombre)} nombre={yo.nombre} cargo={cargo} fondo="#C9A064" texto="#042341" />
               </div>

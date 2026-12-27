@@ -10,6 +10,7 @@ export function Vista({ id }: { id: string }) {
   const { yo } = useYo();
   if (!yo) return null;
   const filas = ranking(id).sort((a, b) => a.orden - b.orden);
+  const veFaltas = puede(yo, "amonestacion.ver", { comiteId: id });
   const edita = puede(yo, "puntaje.editar", { comiteId: id });
   return (
     <main className="mx-auto max-w-[1400px] px-6 pb-12 pt-7">
@@ -21,7 +22,7 @@ export function Vista({ id }: { id: string }) {
           </div>
           <a href={`/api/org/exportar/puntajes?comite=${id}`} className="flex min-h-[44px] items-center rounded-[4px] border border-[#B8C7D6] px-3.5 font-semibold no-underline" style={{ color: "#042341" }}>Exportar</a>
         </div>
-        <TablaPuntajes comiteId={id} filas={filas.map((f) => ({ id: f.id, nombre: f.nombre, iso: f.iso, delegado: f.delegado, total: f.total, porCriterio: f.porCriterio }))} criterios={CRITERIOS} max={MAX_PUNTAJE} edita={edita} />
+        <TablaPuntajes comiteId={id} filas={filas.map((f) => ({ id: f.id, nombre: f.nombre, iso: f.iso, delegado: f.delegado, total: f.total, porCriterio: f.porCriterio, fuera: veFaltas && f.fuera }))} criterios={CRITERIOS} max={MAX_PUNTAJE} edita={edita} />
       </section>
     </main>
   );

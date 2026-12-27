@@ -1,6 +1,8 @@
 "use client";
 
 import Link from "next/link";
+import { puede } from "@/lib/f2/permisos";
+import { yoActual } from "@/demo/sesion";
 import { leer } from "@/demo/db";
 import { useVersionDatos } from "@/demo/hooks";
 import { fechaCorta, horaSegundos } from "@/lib/f2/fechas";
@@ -16,6 +18,9 @@ const ACCIONES: Record<string, string> = {
   "plazo.creado": "Plazo creado", "plazo.editado": "Plazo editado", "plazo.recordatorio": "Recordatorio enviado", "plazo.aviso_automatico": "Aviso automático de plazo",
   "prorroga.otorgada": "Prórroga otorgada", "documento.subido": "Documento subido", "documento.fuera_de_plazo": "Intento fuera de plazo", "documentos.zip": "Descarga de todos los documentos",
   "nota.entregada": "Nota entregada", "nota.rechazada": "Nota rechazada", "puntaje.editado": "Puntaje editado", exportacion: "Exportación",
+  "sala.debate_abierto": "Debate abierto", "orador.replica": "Derecho a réplica", "pantalla.abierta": "Empezó a presentar en la sala", "pantalla.cerrada": "Dejó de presentar en la sala",
+  "adhoc.interviene": "Adhoc interviene", "adhoc.reemplaza": "Adhoc reemplaza a un delegado", "adhoc.retirado": "Adhoc retirado",
+  "enmienda.presentada": "Enmienda presentada", "enmienda.admitida": "Enmienda admitida", "enmienda.devuelta": "Enmienda devuelta", amonestacion: "Amonestación",
   "comite.creado": "Comité creado", "delegacion.creada": "Delegación creada", "delegacion.editada": "Delegación editada", "delegado.asignado": "Asignación de delegado", seed: "Datos de prueba", "superadmin.invitado": "Superadmin invitado",
 };
 
@@ -34,8 +39,9 @@ export function TablaBitacora({ comiteId, antesDe, base, conComite }: { comiteId
   const POR_PAGINA = 100;
   const cursor = antesDe && /^\d+$/.test(antesDe) ? Number(antesDe) : undefined;
   const db = leer();
+  const veFaltas = puede(yoActual(), "amonestacion.ver", { comiteId });
   const filas = db.bitacora
-    .filter((f) => (!comiteId || f.comiteId === comiteId) && (!cursor || f.id < cursor))
+    .filter((f) => (!comiteId || f.comiteId === comiteId) && (!cursor || f.id < cursor) && (veFaltas || f.accion !== "amonestacion"))
     .sort((x, y) => y.id - x.id)
     .slice(0, POR_PAGINA + 1);
   const hay = filas.length > POR_PAGINA;

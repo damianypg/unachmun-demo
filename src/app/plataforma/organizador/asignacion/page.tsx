@@ -24,8 +24,8 @@ function Contenido() {
   const comites = [...db.comites].sort((a, b) => a.numero - b.numero);
   const sel = comites.find((c) => c.id === comiteSel) ?? comites[0];
   if (!sel) return <main className="mx-auto max-w-[1400px] px-6 py-7">No hay comités.</main>;
-  const delegaciones = db.delegaciones.filter((d) => d.comiteId === sel.id).sort((a, b) => a.orden - b.orden).map((d) => ({ ...d, delegado: db.usuarios.find((u) => u.id === d.delegadoId) ?? null }));
-  const delegados = db.usuarios.filter((u) => u.rol === "DELEGADO" && u.activo).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  const delegaciones = db.delegaciones.filter((d) => d.comiteId === sel.id && !d.adhoc).sort((a, b) => a.orden - b.orden).map((d) => ({ ...d, delegado: db.usuarios.find((u) => u.id === d.delegadoId) ?? null }));
+  const delegados = db.usuarios.filter((u) => u.rol === "DELEGADO" && u.activo && !u.adhoc).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
   const opciones = delegados.map((u) => {
     const del = db.delegaciones.find((d) => d.delegadoId === u.id);
     return { id: u.id, nombre: u.nombre, detalle: del ? `${del.nombre}, ${db.comites.find((c) => c.id === del.comiteId)!.romano}` : "sin asignar" };

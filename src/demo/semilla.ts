@@ -1,9 +1,8 @@
 /**
  * Datos de ejemplo de la demo (los mismos comités, países y situación del seed de la fase 2).
  * TODOS los nombres de personas son ficticios y los correos usan el dominio reservado `.test`.
- * Los personajes del comité de crisis RDA son figuras históricas públicas (parte del tema del comité).
  */
-import { ESQUEMA, diaEcuador, type Area, type DB, type EstadoAsistencia } from "./db";
+import { ESQUEMA, MESA, diaEcuador, type Area, type DB, type EstadoAsistencia } from "./db";
 
 const ROMANOS = ["I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX"];
 // marca/tokens.css (--comite-N)
@@ -30,30 +29,44 @@ const PAISES_GENERAL: [string, string][] = [
   ["Perú", "pe"], ["Sudáfrica", "za"], ["Turquía", "tr"],
 ];
 
-type DefComite = { nombre: string; nivel: "COLEGIO" | "UNIVERSIDAD" | "MIXTO"; tipo: "CONSEJO" | "CORTE" | "CRISIS" | "ORGANISMO"; delegaciones: [string, string | null][]; mesa: string[] };
-const COMITES: DefComite[] = [
-  { nombre: "Consejo de Seguridad, colegio", nivel: "COLEGIO", tipo: "CONSEJO", delegaciones: CONSEJO, mesa: ["Martina León", "Pablo Silva"] },
-  { nombre: "Consejo de Seguridad, universidad", nivel: "UNIVERSIDAD", tipo: "CONSEJO", delegaciones: CONSEJO, mesa: ["Valeria Ruiz", "Tomás Freire"] },
-  {
-    nombre: "Corte Internacional de Justicia", nivel: "UNIVERSIDAD", tipo: "CORTE",
-    delegaciones: [["Gambia", "gm"], ["Myanmar", "mm"], ["Juez ad hoc de Gambia", null], ["Juez ad hoc de Myanmar", null], ["Jueza Salgado", null], ["Juez Ibarra", null], ["Jueza Montalvo", null], ["Juez Cordero", null], ["Jueza Espinosa", null], ["Juez Arteaga", null], ["Jueza Sevilla", null], ["Juez Bustamante", null]],
-    mesa: ["Ana Vela", "Rafael Cueva"],
-  },
-  { nombre: "Consejo de Administración Fiduciaria", nivel: "UNIVERSIDAD", tipo: "ORGANISMO", delegaciones: PAISES_GENERAL.slice(0, 12), mesa: ["Luis Paredes", "Carla Mora"] },
-  { nombre: "DISEC, mixto", nivel: "MIXTO", tipo: "ORGANISMO", delegaciones: PAISES_GENERAL.slice(0, 13), mesa: ["Andrea Ríos", "Jorge Cando"] },
-  { nombre: "OIM, colegio", nivel: "COLEGIO", tipo: "ORGANISMO", delegaciones: PAISES_GENERAL.slice(2, 14), mesa: ["Fernanda Vaca", "Iván Ruiz"] },
-  { nombre: "ONUDD", nivel: "UNIVERSIDAD", tipo: "ORGANISMO", delegaciones: PAISES_GENERAL, mesa: ["Diana Alvear", "Raúl Haro"] },
-  {
-    nombre: "1984", nivel: "UNIVERSIDAD", tipo: "CRISIS",
-    delegaciones: [["Gran Hermano", null], ["O'Brien", null], ["Ministerio de la Verdad", null], ["Ministerio de la Paz", null], ["Ministerio del Amor", null], ["Ministerio de la Abundancia", null], ["Policía del Pensamiento", null], ["Partido Interior", null]],
-    mesa: ["Gabinete de crisis"],
-  },
-  {
-    nombre: "Politburó de la RDA", nivel: "UNIVERSIDAD", tipo: "CRISIS",
-    delegaciones: [["Erich Honecker", null], ["Erich Mielke", null], ["Willi Stoph", null], ["Egon Krenz", null], ["Günter Schabowski", null], ["Horst Sindermann", null], ["Kurt Hager", null], ["Hermann Axen", null]],
-    mesa: ["Gabinete de crisis RDA"],
-  },
+type DefComite = {
+  nombre: string; nivel: "COLEGIO" | "UNIVERSIDAD" | "MIXTO"; tipo: "CONSEJO" | "CORTE" | "CRISIS" | "ORGANISMO"; codigo: string; mesa: [string, string];
+  delegaciones: [string, string][];
+  /** Solo la CIJ: las delegaciones son personas con su cargo; quien no es juez no vota. */
+  personas?: [string, string, boolean][];
+};
+// Países provisionales para 1984 y el Politburó, hasta tener la lista definitiva.
+const PAISES_1984: [string, string][] = [
+  ["Alemania", "de"], ["Australia", "au"], ["Canadá", "ca"], ["China", "cn"], ["Estados Unidos", "us"], ["Federación de Rusia", "ru"],
+  ["Francia", "fr"], ["India", "in"], ["Japón", "jp"], ["Reino Unido", "gb"],
 ];
+const PAISES_RDA: [string, string][] = [
+  ["Alemania", "de"], ["Bulgaria", "bg"], ["Cuba", "cu"], ["Federación de Rusia", "ru"], ["Hungría", "hu"], ["Mongolia", "mn"],
+  ["Polonia", "pl"], ["Rumania", "ro"], ["Vietnam", "vn"],
+];
+const COMITES: DefComite[] = [
+  { nombre: "Consejo de Seguridad, colegio", nivel: "COLEGIO", tipo: "CONSEJO", codigo: "C4N8WD", delegaciones: CONSEJO, mesa: ["Martina León", "Pablo Silva"] },
+  { nombre: "Consejo de Seguridad, universidad", nivel: "UNIVERSIDAD", tipo: "CONSEJO", codigo: "K7M2QX", delegaciones: CONSEJO, mesa: ["Valeria Ruiz", "Tomás Freire"] },
+  {
+    nombre: "Corte Internacional de Justicia", nivel: "UNIVERSIDAD", tipo: "CORTE", codigo: "J3T9RP", delegaciones: [], mesa: ["Ana Vela", "Rafael Cueva"],
+    personas: [
+      ["Elena Montalvo", "Jueza", true], ["Andrés Cevallos", "Juez", true], ["Lucía Arteaga", "Jueza", true], ["Rafael Ordóñez", "Juez", true],
+      ["Marcela Jaramillo", "Jueza", true], ["Esteban Rueda", "Juez", true], ["Carolina Vélez", "Abogada, parte demandante", false],
+      ["Julián Espinosa", "Abogado, parte demandante", false], ["Natalia Salgado", "Abogada, parte demandada", false], ["Gabriel Bustamante", "Abogado, parte demandada", false],
+    ],
+  },
+  { nombre: "Consejo de Administración Fiduciaria", nivel: "UNIVERSIDAD", tipo: "ORGANISMO", codigo: "F6H2VB", delegaciones: PAISES_GENERAL.slice(0, 12), mesa: ["Luis Paredes", "Carla Mora"] },
+  { nombre: "DISEC, mixto", nivel: "MIXTO", tipo: "ORGANISMO", codigo: "D8R5YK", delegaciones: PAISES_GENERAL.slice(0, 13), mesa: ["Andrea Ríos", "Jorge Cando"] },
+  { nombre: "OIM, colegio", nivel: "COLEGIO", tipo: "ORGANISMO", codigo: "M2X7GC", delegaciones: PAISES_GENERAL.slice(2, 14), mesa: ["Fernanda Vaca", "Iván Ruiz"] },
+  { nombre: "ONUDD", nivel: "UNIVERSIDAD", tipo: "ORGANISMO", codigo: "N9P4TW", delegaciones: PAISES_GENERAL, mesa: ["Diana Alvear", "Raúl Haro"] },
+  { nombre: "1984", nivel: "UNIVERSIDAD", tipo: "CRISIS", codigo: "V5B3HN", delegaciones: PAISES_1984, mesa: ["Paula Arellano", "Esteban Cruz"] },
+  { nombre: "Politburó de la RDA", nivel: "UNIVERSIDAD", tipo: "CRISIS", codigo: "R7D6QF", delegaciones: PAISES_RDA, mesa: ["Marina Solís", "Óscar Medina"] },
+];
+
+// Nombres ficticios para los delegados de los demás comités (se combinan sin repetirse).
+const NOMBRES = ["Amelia", "Benjamín", "Carla", "Darío", "Emilia", "Fabián", "Gala", "Hugo", "Irene", "Javier", "Karen", "Leonel", "Mariana"];
+const APELLIDOS = ["Acosta", "Bravo", "Cárdenas", "Dávila", "Espín", "Flores", "Guerra", "Hidalgo", "Izurieta", "Jácome", "Lara", "Montes", "Naranjo", "Orozco", "Páez", "Quiroz", "Rosero"];
+const ADHOCS = ["Luciana Rojas", "Tomás Beltrán", "Micaela Funes", "Simón Aguirre"];
 
 /** Comité organizador de la demo: personas ficticias. */
 const ORGANIZADORES: [string, Area][] = [
@@ -78,9 +91,10 @@ export function sembrar(): DB {
   const d: DB = {
     esquema: ESQUEMA, dia: diaEcuador(), seq: 0,
     usuarios: [], invitaciones: [], comites: [], delegaciones: [], mesa: [], sesiones: [], salas: [], asistencias: [], listas: [], turnos: [],
-    solicitudes: [], mociones: [], votaciones: [], votos: [], plazos: [], prorrogas: [], documentos: [], intentos: [], notas: [], puntajes: [], bitacora: [],
+    solicitudes: [], mociones: [], votaciones: [], votos: [], plazos: [], prorrogas: [], documentos: [], intentos: [], notas: [], enmiendas: [], amonestaciones: [], puntajes: [], bitacora: [],
   };
   let n = 0;
+  let combinado = 0;
   const id = (p: string) => `${p}${(++n).toString(36)}`;
   const activadaHace = hace(3 * 86400_000);
 
@@ -89,24 +103,38 @@ export function sembrar(): DB {
     d.usuarios.push({ id: `u-${slug(nombre)}`, nombre, correo: correo(slug(nombre)), rol: "ORGANIZADOR", area, activo: true, activada: true, creadoEn: activadaHace });
   }
 
+  for (const nombre of ADHOCS) {
+    d.usuarios.push({ id: `u-${slug(nombre)}`, nombre, correo: correo(slug(nombre)), rol: "DELEGADO", area: null, activo: true, activada: true, creadoEn: activadaHace, adhoc: true });
+  }
+
   for (const [i, def] of COMITES.entries()) {
     const numero = i + 1;
     const comiteId = `c${numero}`;
-    d.comites.push({ id: comiteId, numero, romano: ROMANOS[i]!, nombre: def.nombre, color: COLORES[i]!, nivel: def.nivel, tipo: def.tipo, totalSesiones: 6 });
+    d.comites.push({ id: comiteId, numero, romano: ROMANOS[i]!, nombre: def.nombre, color: COLORES[i]!, nivel: def.nivel, tipo: def.tipo, totalSesiones: 6, codigo: def.codigo });
     for (const [j, nombre] of def.mesa.entries()) {
       const usuarioId = `u-${slug(nombre)}`;
       const cargo = j === 0 ? "PRESIDENCIA" : "VICEPRESIDENCIA";
       d.usuarios.push({ id: usuarioId, nombre, correo: correo(slug(nombre)), rol: cargo, area: null, activo: true, activada: true, creadoEn: activadaHace });
       d.mesa.push({ id: id("m"), usuarioId, comiteId, cargo });
     }
-    const nombresDelegados = numero === 2 ? DELEGADOS_II : numero === 1 ? DELEGADOS_I : [];
+    if (def.personas) {
+      for (const [j, [nombre, cargo, vota]] of def.personas.entries()) {
+        const delegadoId = `u-${slug(nombre)}.c${numero}`;
+        d.usuarios.push({ id: delegadoId, nombre, correo: correo(delegadoId.slice(2)), rol: "DELEGADO", area: null, activo: true, activada: true, creadoEn: activadaHace });
+        d.delegaciones.push({ id: `${comiteId}-d${j + 1}`, comiteId, nombre, codigoIso: null, orden: j, delegadoId, cargo, sinVoto: !vota });
+      }
+    }
+    const nombresDelegados = numero === 2 ? DELEGADOS_II : numero === 1 ? DELEGADOS_I : def.delegaciones.map(() => {
+      const k = combinado++;
+      return `${NOMBRES[k % NOMBRES.length]} ${APELLIDOS[k % APELLIDOS.length]}`;
+    });
     for (const [j, [nombre, iso]] of def.delegaciones.entries()) {
       let delegadoId: string | null = null;
       const nombreDelegado = nombresDelegados[j];
       if (nombreDelegado) {
         // En el comité II, Sierra Leona y Somalia aún no activan su invitación.
         const pendiente = numero === 2 && (iso === "sl" || iso === "so");
-        delegadoId = `u-${slug(nombreDelegado)}${numero === 1 ? ".c1" : ""}`;
+        delegadoId = `u-${slug(nombreDelegado)}${numero === 2 ? "" : `.c${numero}`}`;
         d.usuarios.push({ id: delegadoId, nombre: nombreDelegado, correo: correo(delegadoId.slice(2)), rol: "DELEGADO", area: null, activo: true, activada: !pendiente, creadoEn: activadaHace });
         if (pendiente) d.invitaciones.push({ id: id("i"), usuarioId: delegadoId, creadaEn: hace(3600_000), expiraEn: new Date(Date.now() + 71 * 3600_000).toISOString() });
       }
@@ -123,18 +151,20 @@ export function sembrar(): DB {
     }
     const sesionId = id("s");
     d.sesiones.push({ id: sesionId, comiteId: c.id, numero: 3, inicio: inicioSesion3, fin: null });
-    const estados = dels.map((_, k): EstadoAsistencia => {
-      if (c.numero === 2) return (["PV", "PV", "PV", "PV", "PV", "P", "PV", "PV", "P", "PV", "PV", "PV", "PV", "A", "PV"] as const)[k] ?? "PV";
-      if (c.numero === 5) return k < 4 ? "PV" : "A";
-      return k % 9 === 8 ? "A" : k % 4 === 1 ? "P" : "PV";
-    });
-    for (const [k, x] of dels.entries()) {
-      d.asistencias.push({ id: id("a"), sesionId, delegacionId: x.id, estado: estados[k]!, hora: new Date(new Date(inicioSesion3).getTime() + k * 20_000).toISOString() });
+    // El comité II ya está en pleno debate; los demás empiezan en la lista de asistencia, sin marcar.
+    const enMarcha = c.numero === 2;
+    if (enMarcha) {
+      const estados: EstadoAsistencia[] = ["PV", "PV", "PV", "PV", "PV", "P", "PV", "PV", "P", "PV", "PV", "PV", "PV", "A", "PV"];
+      for (const [k, x] of dels.entries()) {
+        d.asistencias.push({ id: id("a"), sesionId, delegacionId: x.id, estado: estados[k] ?? "PV", hora: new Date(new Date(inicioSesion3).getTime() + k * 20_000).toISOString() });
+        if (k < 9) x.conectadaEn = inicioSesion3;
+      }
     }
-    const momento = c.numero === 2 ? "CAUCUS_MODERADO" : c.numero === 5 ? "ASISTENCIA" : c.numero === 7 ? "CAUCUS_SIMPLE" : "DEBATE_GENERAL";
+    const momento = enMarcha ? "CAUCUS_MODERADO" : "ASISTENCIA";
     d.salas.push({
       comiteId: c.id, momento, sesionActualId: sesionId, mocionActivaId: null, turnoActualId: null,
-      cronoInicio: null, cronoConsumidoMs: 0, cronoDuracionSeg: c.numero === 7 ? 600 : 90, caucusInicio: null, caucusConsumidoMs: 0, caucusDuracionSeg: null,
+      cronoInicio: null, cronoConsumidoMs: 0, cronoDuracionSeg: 90, caucusInicio: null, caucusConsumidoMs: 0, caucusDuracionSeg: null,
+      momentoPrevio: null, presentando: false, escena: "EN_VIVO", aviso: "La sesión se reanuda a las 14:00", notas: "",
     });
     for (let v = 0; v < 3 + (c.numero % 4); v++) {
       d.votaciones.push({
@@ -156,13 +186,6 @@ export function sembrar(): DB {
     d.turnos.push({ id: id("t"), listaId, delegacionId: porIso(iso).id, orden: k + 1, estado: "EN_ESPERA", cesion: null, cedidoAId: null, inicio: null, fin: null });
   }
   for (const iso of ["pa", "si"]) d.solicitudes.push({ id: id("p"), comiteId: "c2", delegacionId: porIso(iso).id, estado: "PENDIENTE", creadaEn: hace(60_000) });
-  // En el debate general de los demás comités hay una lista corta para probar el cronómetro.
-  for (const c of d.comites.filter((x) => x.numero !== 2 && x.numero !== 5 && x.numero !== 7)) {
-    const lid = id("l");
-    d.listas.push({ id: lid, comiteId: c.id, momento: "DEBATE_GENERAL", activa: true, creadaEn: hace(30 * 60_000) });
-    const presentes = d.delegaciones.filter((x) => x.comiteId === c.id).slice(0, 3);
-    for (const [k, x] of presentes.entries()) d.turnos.push({ id: id("t"), listaId: lid, delegacionId: x.id, orden: k + 1, estado: "EN_ESPERA", cesion: null, cedidoAId: null, inicio: null, fin: null });
-  }
   const salaII = d.salas.find((s) => s.comiteId === "c2")!;
   Object.assign(salaII, { mocionActivaId: mocionId, turnoActualId: turnoId, cronoDuracionSeg: 60, caucusDuracionSeg: 600, caucusConsumidoMs: 220_000 });
 
@@ -193,6 +216,32 @@ export function sembrar(): DB {
       id: id("n"), comiteId: "c2", deId: porIso(de).id, paraId: porIso(para).id, texto, estado,
       creadaEn: hace((k + 3) * 60_000), moderadaEn: estado === "ENTREGADA" ? hace(60_000) : null, leidaEn: null,
     });
+  }
+
+  // En todos los comités: mensajes a la mesa, enmiendas por revisar y amonestaciones de sesiones anteriores
+  for (const c of d.comites) {
+    const x = d.delegaciones.filter((y) => y.comiteId === c.id);
+    if (c.numero !== 2) {
+      for (const [k, [a, b, texto]] of ([[0, 1, "¿Podemos reunirnos en el próximo caucus?"], [3, 2, "Queremos sumarnos a su propuesta."]] as const).entries()) {
+        d.notas.push({ id: id("n"), comiteId: c.id, deId: x[a]!.id, paraId: x[b]!.id, texto, estado: "PENDIENTE", creadaEn: hace((k + 2) * 60_000), moderadaEn: null, leidaEn: null });
+      }
+    }
+    d.notas.push({
+      id: id("n"), comiteId: c.id, deId: x[4]!.id, paraId: MESA, texto: "¿Hasta qué hora podemos entregar el documento de trabajo?",
+      estado: "ENTREGADA", creadaEn: hace(6 * 60_000), moderadaEn: hace(6 * 60_000), leidaEn: null,
+    });
+    d.enmiendas.push(
+      { id: id("e"), comiteId: c.id, deId: x[2]!.id, tipo: "MODIFICAR", clausula: "Cláusula 3", texto: "Cambiar «invita» por «insta».", estado: "PENDIENTE", motivo: null, creadaEn: hace(9 * 60_000), revisadaEn: null },
+      { id: id("e"), comiteId: c.id, deId: x[1]!.id, tipo: "AGREGAR", clausula: "Después de la cláusula 5", texto: "Solicita un informe semestral de avances.", estado: "PENDIENTE", motivo: null, creadaEn: hace(8 * 60_000), revisadaEn: null },
+    );
+    const amonestar = (k: number, motivo: string, sesion: number, h: number) => {
+      const del = x[k]!;
+      const u = d.usuarios.find((y) => y.id === del.delegadoId)!;
+      d.amonestaciones.push({ id: id("w"), comiteId: c.id, delegacionId: del.id, pais: del.nombre, codigoIso: del.codigoIso, usuarioId: u.id, persona: u.nombre, tipo: "VERBAL", motivo, detalle: null, automatica: false, sesion, creadaEn: hace(h * 3600_000) });
+    };
+    amonestar(3, "Hablar sin tener la palabra", 1, 27);
+    amonestar(3, "Interrumpir a otra delegación", 2, 24);
+    amonestar(1, "Lenguaje no diplomático", 2, 23);
   }
 
   // Puntajes de ejemplo en todos los comités

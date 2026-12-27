@@ -6,6 +6,8 @@ import { assertPuede } from "@/lib/f2/permisos";
 import { hora } from "@/lib/f2/fechas";
 import { Bandera } from "@/components/f2/Bandera";
 import { CabeceraDelegado, NavDelegado } from "@/components/f2/delegado/Marco";
+import { HistorialAmonestaciones } from "@/components/f2/HistorialAmonestaciones";
+import { cuentaDe, VERBALES_POR_ESCRITA } from "@/lib/f2/amonestaciones";
 import { BotonSalir } from "@/components/f2/BotonSalir";
 
 
@@ -23,6 +25,8 @@ export default function Perfil() {
     .filter((s) => s.comiteId === del.comiteId)
     .sort((a, b) => a.numero - b.numero)
     .map((s) => ({ ...s, asistencias: db.asistencias.filter((a) => a.sesionId === s.id && a.delegacionId === del.id) }));
+  const mias = db.amonestaciones.filter((a) => a.comiteId === del.comiteId && a.usuarioId === yo.id).sort((a, b) => b.creadaEn.localeCompare(a.creadaEn));
+  const cuenta = cuentaDe(db.amonestaciones, del.comiteId, yo.id);
   return (
     <>
       <CabeceraDelegado romano={del.comite.romano} color={del.comite.color} comite={del.comite.nombre} linea="Perfil" />
@@ -48,6 +52,15 @@ export default function Perfil() {
               );
             })}
           </ul>
+        </section>
+        <section aria-labelledby="h-amon" className="rounded-[6px] border border-[#D5DEE7] bg-[#FBFCFD]">
+          <div className="px-4 pb-3 pt-3.5">
+            <h2 id="h-amon" className="m-0 text-[17px] font-extrabold">Tus amonestaciones</h2>
+            <p className="mb-0 mt-0.5 text-[14px] text-[#4C6178]">
+              {mias.length === 0 ? "No tienes amonestaciones." : cuenta.escritas ? "Con una escrita quedas fuera de premios. Tu comité no la ve." : `Llevas ${cuenta.verbales} de ${VERBALES_POR_ESCRITA} verbales. Al llegar a ${VERBALES_POR_ESCRITA} se registra una escrita. Tu comité no las ve.`}
+            </p>
+          </div>
+          <HistorialAmonestaciones lista={mias} conPersona={false} />
         </section>
         <BotonSalir />
       </main>

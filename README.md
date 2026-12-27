@@ -11,16 +11,20 @@ Demo **estática** de la fase 2 (plataforma privada de comités) para mostrarla 
 
 En la pantalla de entrada se elige un rol (no hay contraseñas):
 
-- **Mesa directiva** (presidencia de cualquiera de los 9 comités): momentos de la sesión, asistencia tocando los carteles,
-  lista de oradores, pedidos de palabra, cronómetro, cesión de tiempo, mociones, votaciones (con voto manual),
-  documentos y prórrogas, notas diplomáticas, puntajes, bitácora y la vista para el proyector.
-- **Delegado** (comités I y II): levantar o bajar el cartel, votar, subir un PDF (no sale del navegador),
-  notas diplomáticas y perfil.
-- **Comité organizador**: panel de los 9 comités con alertas, personas e invitaciones, asignación de países,
-  premiaciones, bitácora y exportaciones a CSV (generadas en el navegador).
+- **Presidencia** (cualquiera de los 9 comités; `/?presidencia=5` entra directo al comité V): empieza en la lista de asistencia,
+  sigue con oradores, cronómetro, mociones y votaciones, aprueba los mensajes entre delegaciones, recibe enmiendas en la etapa de
+  anteproyectos, registra amonestaciones, asigna adhocs y elige en «Presentar» lo que ve la sala, con notas privadas de la mesa.
+- **Delegado** (todos los comités): entra con el QR o el código de la sala (`/sala/?c=CÓDIGO`), pide la palabra, vota, escribe
+  mensajes y enmiendas, sube un PDF (no sale del navegador) y ve sus propias amonestaciones.
+- **Comité organizador**: panel de los 9 comités con alertas, amonestaciones (solo Secretaría General y Dirección Académica),
+  personas, asignación de países, premiaciones, bitácora y exportaciones a CSV.
+
+Provisional hasta tener el estatuto: 3 verbales equivalen a una escrita (`src/lib/f2/amonestaciones.ts`), los abogados de la CIJ no
+votan, los países de 1984 y del Politburó, y las mociones, tiempos y mayorías.
 
 Truco: abre la mesa del comité II en una pestaña y un delegado del mismo comité en otra. Lo que hace uno aparece
-al instante en la otra pestaña (las pestañas comparten los datos por `localStorage`).
+al instante en la otra pestaña (las pestañas comparten los datos por `localStorage`). Dos dispositivos distintos no se ven entre sí:
+eso necesita el servidor de la plataforma real.
 
 ## Cómo funciona
 

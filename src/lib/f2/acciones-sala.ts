@@ -2,17 +2,27 @@
  * Acciones de la sala (versión demo de src/lib/f2/acciones-sala.ts). Mismas reglas que el servidor real,
  * aplicadas en el navegador sobre los datos de ejemplo. Cada acción es "todo o nada" (ver mutar()).
  */
-import { mutar, nuevoId, registrar, type DB, type Momento, type Mocion, type Sala, type Sentido, type TipoMocion, type Mayoria } from "@/demo/db";
+import { mutar, nuevoId, registrar, type DB, type Escena, type Momento, type Mocion, type Sala, type Sentido, type TipoMocion, type Mayoria } from "@/demo/db";
 import { ErrorUso } from "@/demo/errores";
 import type { Yo } from "@/demo/sesion";
 import { assertPuede } from "./permisos";
 import { resultadoVotacion, validarVoto } from "./calculos";
-import { DURACION_GENERAL_SEG, detalleTiempos, estadoDe, nombreMocion } from "./sala";
+import { DURACION_GENERAL_SEG, detalleTiempos, estadoDe, nombreMocion, usaLista } from "./sala";
+import { plano } from "./paises";
 
 export type AccionSala =
   | { accion: "momento"; momento: Momento }
   | { accion: "sesion.iniciar" }
   | { accion: "sesion.terminar" }
+  | { accion: "sesion.abrirDebate" }
+  | { accion: "asistencia.todos"; estado: "P" | "PV" | null }
+  | { accion: "adhoc.intervenir"; usuarioId: string; nombre: string; iso: string }
+  | { accion: "adhoc.reemplazar"; usuarioId: string; delegacionId: string }
+  | { accion: "adhoc.retirar"; delegacionId: string }
+  | { accion: "orador.subir"; turnoId: string }
+  | { accion: "orador.replica"; delegacionId: string }
+  | { accion: "crono.sumar"; segundos: number }
+  | { accion: "pantalla"; presentando?: boolean; escena?: Escena; aviso?: string; notas?: string }
   | { accion: "asistencia"; delegacionId: string; estado: "P" | "PV" | "A" }
   | { accion: "orador.agregar"; delegacionId: string }
   | { accion: "orador.quitar"; turnoId: string }
@@ -59,8 +69,9 @@ function listaActiva(db: DB, comiteId: string, momento: Momento) {
 }
 
 function aplicarMomento(db: DB, s: Sala, momento: Momento, ahora: number, mocion?: Mocion | null): Partial<Sala> {
-  const base = { ...cerrarTurno(db, s, ahora), momento };
-  if (momento === "DEBATE_GENERAL") return { ...base, mocionActivaId: null, caucusDuracionSeg: null, caucusConsumidoMs: 0, cronoDuracionSeg: s.momento === "DEBATE_GENERAL" ? s.cronoDuracionSeg : DURACION_GENERAL_SEG };
+  const base: Partial<Sala> = { ...cerrarTurno(db, s, ahora), momento };
+  if (momento === "VOTACION" && s.momento !== "VOTACION") base.momentoPrevio = s.momento;
+  if (momento === "DEBATE_GENERAL" || momento === "ANTEPROYECTOS") return { ...base, mocionActivaId: null, caucusDuracionSeg: null, caucusConsumidoMs: 0, cronoDuracionSeg: s.momento === "DEBATE_GENERAL" || s.momento === "ANTEPROYECTOS" ? s.cronoDuracionSeg : DURACION_GENERAL_SEG };
   if (momento === "CAUCUS_MODERADO") {
     for (const l of db.listas) if (l.comiteId === s.comiteId && l.momento === "CAUCUS_MODERADO" && l.activa) l.activa = false;
     db.listas.push({ id: nuevoId(db, "l"), comiteId: s.comiteId, momento: "CAUCUS_MODERADO", activa: true, creadaEn: new Date(ahora).toISOString() });
@@ -97,6 +108,7 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
           throw new ErrorUso("Hay una votación abierta: ciérrala o anúlala antes de cambiar de momento.", 409);
         }
         if (a.momento === s.momento) return;
+        if (!sesionAbierta && a.momento !== "ASISTENCIA") throw new ErrorUso("Inicia una sesión para empezar.", 409);
         const de = s.momento;
         actualizar(aplicarMomento(db, s, a.momento, ahora));
         log("sala.momento", { de, a: a.momento });
@@ -120,9 +132,85 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
         log("sesion.terminada", { numero: sesionAbierta.numero });
         return;
       }
+      case "sesion.abrirDebate": {
+        if (!sesionAbierta) throw new ErrorUso("Inicia una sesión para empezar.", 409);
+        const filas = db.asistencias.filter((x) => x.sesionId === sesionAbierta.id);
+        const cuentan = new Set(db.delegaciones.filter((d) => d.comiteId === comiteId && !d.sinVoto).map((d) => d.id));
+        const presentes = filas.filter((x) => x.estado !== "A" && cuentan.has(x.delegacionId)).length;
+        if (!presentes) throw new ErrorUso("Marca al menos a una persona presente.", 409);
+        for (const d of db.delegaciones) {
+          if (d.comiteId === comiteId && !filas.some((x) => x.delegacionId === d.id)) db.asistencias.push({ id: nuevoId(db, "a"), sesionId: sesionAbierta.id, delegacionId: d.id, estado: "A", hora: ahoraIso });
+        }
+        actualizar(aplicarMomento(db, s, "DEBATE_GENERAL", ahora));
+        log("sala.debate_abierto", { sesion: sesionAbierta.numero, presentes });
+        return;
+      }
+      case "asistencia.todos": {
+        if (!sesionAbierta) throw new ErrorUso("Inicia una sesión para tomar asistencia.", 409);
+        db.asistencias = db.asistencias.filter((x) => x.sesionId !== sesionAbierta.id);
+        if (a.estado) {
+          for (const d of db.delegaciones) {
+            if (d.comiteId === comiteId) db.asistencias.push({ id: nuevoId(db, "a"), sesionId: sesionAbierta.id, delegacionId: d.id, estado: d.sinVoto ? "P" : a.estado, hora: ahoraIso });
+          }
+        }
+        log("asistencia", { delegacion: "Todas", estado: a.estado ?? "sin marcar", sesion: sesionAbierta.numero });
+        return;
+      }
+      case "adhoc.intervenir":
+      case "adhoc.reemplazar": {
+        if (!sesionAbierta) throw new ErrorUso("Inicia una sesión antes de sumar un adhoc.", 409);
+        const u = db.usuarios.find((x) => x.id === a.usuarioId && x.adhoc && x.activo);
+        if (!u) throw new ErrorUso("Elige a un adhoc.");
+        if (db.delegaciones.some((x) => x.delegadoId === u.id)) throw new ErrorUso(`${u.nombre} ya está en un comité.`, 409);
+        const presente = (delegacionId: string) => {
+          const fila = db.asistencias.find((x) => x.sesionId === sesionAbierta.id && x.delegacionId === delegacionId);
+          if (fila) Object.assign(fila, { estado: "P", hora: ahoraIso });
+          else db.asistencias.push({ id: nuevoId(db, "a"), sesionId: sesionAbierta.id, delegacionId, estado: "P", hora: ahoraIso });
+        };
+        if (a.accion === "adhoc.reemplazar") {
+          const d = delegacionDelComite(a.delegacionId);
+          if (d.adhoc || d.reemplaza) throw new ErrorUso(`${d.nombre} ya tiene un adhoc.`, 409);
+          if (estadoDe(db, sesionAbierta.id, d.id) !== "A") throw new ErrorUso(`${d.nombre} está presente: solo se reemplaza a quien no vino.`, 409);
+          Object.assign(d, { reemplaza: { titularId: d.delegadoId }, delegadoId: u.id, conectadaEn: null });
+          presente(d.id);
+          log("adhoc.reemplaza", { adhoc: u.nombre, delegacion: d.nombre });
+          return;
+        }
+        const nombre = a.nombre.trim();
+        if (nombre.length < 2) throw new ErrorUso("Elige un país.");
+        const suyas = db.delegaciones.filter((x) => x.comiteId === comiteId);
+        if (suyas.some((x) => (a.iso && x.codigoIso === a.iso) || plano(x.nombre) === plano(nombre))) throw new ErrorUso(`${nombre} ya está en este comité.`, 409);
+        const nueva = { id: `${comiteId}-${nuevoId(db, "x")}`, comiteId, nombre, codigoIso: a.iso || null, orden: Math.max(0, ...suyas.map((x) => x.orden)) + 1, delegadoId: u.id, adhoc: true, sinVoto: true };
+        db.delegaciones.push(nueva);
+        presente(nueva.id);
+        log("adhoc.interviene", { adhoc: u.nombre, delegacion: nombre });
+        return;
+      }
+      case "adhoc.retirar": {
+        const d = delegacionDelComite(a.delegacionId);
+        const adhoc = db.usuarios.find((x) => x.id === d.delegadoId)?.nombre;
+        if (d.reemplaza) {
+          Object.assign(d, { delegadoId: d.reemplaza.titularId, reemplaza: null, conectadaEn: null });
+          log("adhoc.retirado", { adhoc, delegacion: d.nombre });
+          return;
+        }
+        if (!d.adhoc) throw new ErrorUso("Esa delegación no es de un adhoc.", 409);
+        const turno = s.turnoActualId ? db.turnos.find((x) => x.id === s.turnoActualId) : null;
+        if (turno?.delegacionId === d.id) actualizar(cerrarTurno(db, s, ahora));
+        for (const t of db.turnos) if (t.delegacionId === d.id && t.estado === "EN_ESPERA") Object.assign(t, { estado: "QUITADO", fin: ahoraIso });
+        for (const n of db.notas) if ((n.deId === d.id || n.paraId === d.id) && n.estado === "PENDIENTE") Object.assign(n, { estado: "RECHAZADA", motivo: "El adhoc se retiró", moderadaEn: ahoraIso });
+        db.asistencias = db.asistencias.filter((x) => x.delegacionId !== d.id);
+        db.solicitudes = db.solicitudes.filter((x) => x.delegacionId !== d.id);
+        db.puntajes = db.puntajes.filter((x) => x.delegacionId !== d.id);
+        db.mociones.forEach((m) => { if (m.propuestaPorId === d.id) m.propuestaPorId = null; });
+        db.delegaciones = db.delegaciones.filter((x) => x.id !== d.id);
+        log("adhoc.retirado", { adhoc, delegacion: d.nombre });
+        return;
+      }
       case "asistencia": {
         if (!sesionAbierta) throw new ErrorUso("Inicia una sesión para tomar asistencia.", 409);
         const d = delegacionDelComite(a.delegacionId);
+        if (d.sinVoto && a.estado === "PV") throw new ErrorUso(`${d.nombre} no vota: márcala presente.`, 409);
         const fila = db.asistencias.find((x) => x.sesionId === sesionAbierta.id && x.delegacionId === d.id);
         if (fila) Object.assign(fila, { estado: a.estado, hora: ahoraIso });
         else db.asistencias.push({ id: nuevoId(db, "a"), sesionId: sesionAbierta.id, delegacionId: d.id, estado: a.estado, hora: ahoraIso });
@@ -130,7 +218,7 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
         return;
       }
       case "orador.agregar": {
-        if (s.momento !== "DEBATE_GENERAL" && s.momento !== "CAUCUS_MODERADO") throw new ErrorUso("La lista de oradores se usa en el debate general y en el caucus moderado.", 409);
+        if (!usaLista(s.momento)) throw new ErrorUso("Ahora no hay lista de oradores.", 409);
         const d = delegacionDelComite(a.delegacionId);
         if (estadoDe(db, sesionAbierta?.id ?? null, d.id) === "A") throw new ErrorUso(`${d.nombre} está ausente.`, 409);
         const lista = listaActiva(db, comiteId, s.momento);
@@ -149,8 +237,27 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
         Object.assign(t, { estado: "QUITADO", fin: ahoraIso });
         return;
       }
+      case "orador.subir": {
+        const t = db.turnos.find((x) => x.id === a.turnoId && x.estado === "EN_ESPERA");
+        const l = t ? db.listas.find((x) => x.id === t.listaId) : null;
+        if (!t || l?.comiteId !== comiteId) throw new ErrorUso("No encontrado.", 404);
+        const antes = db.turnos.filter((x) => x.listaId === t.listaId && x.estado === "EN_ESPERA" && x.orden < t.orden).sort((x, y) => y.orden - x.orden)[0];
+        if (antes) [antes.orden, t.orden] = [t.orden, antes.orden];
+        return;
+      }
+      case "orador.replica": {
+        if (!usaLista(s.momento)) throw new ErrorUso("Ahora no hay lista de oradores.", 409);
+        const d = delegacionDelComite(a.delegacionId);
+        if (estadoDe(db, sesionAbierta?.id ?? null, d.id) === "A") throw new ErrorUso(`${d.nombre} está ausente.`, 409);
+        const lista = listaActiva(db, comiteId, s.momento);
+        const espera = db.turnos.filter((t) => t.listaId === lista.id && t.estado === "EN_ESPERA");
+        const primero = Math.min(1, ...espera.map((t) => t.orden)) - 1;
+        db.turnos.push({ id: nuevoId(db, "t"), listaId: lista.id, delegacionId: d.id, orden: primero, estado: "EN_ESPERA", cesion: null, cedidoAId: null, inicio: null, fin: null, replica: true });
+        log("orador.replica", { delegacion: d.nombre });
+        return;
+      }
       case "orador.siguiente": {
-        if (s.momento !== "DEBATE_GENERAL" && s.momento !== "CAUCUS_MODERADO") throw new ErrorUso("No hay lista de oradores en este momento.", 409);
+        if (!usaLista(s.momento)) throw new ErrorUso("No hay lista de oradores en este momento.", 409);
         const lista = listaActiva(db, comiteId, s.momento);
         const sig = db.turnos.filter((t) => t.listaId === lista.id && t.estado === "EN_ESPERA").sort((x, y) => x.orden - y.orden)[0];
         const cierre = cerrarTurno(db, s, ahora);
@@ -172,8 +279,28 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
       case "crono.reiniciar":
         actualizar({ cronoInicio: null, cronoConsumidoMs: 0, caucusInicio: null, caucusConsumidoMs: pausado(s, ahora).caucusConsumidoMs });
         return;
+      case "crono.sumar":
+        if (!Number.isInteger(a.segundos) || a.segundos < 5 || a.segundos > 120) throw new ErrorUso("Datos no válidos.");
+        if (!s.turnoActualId && s.momento !== "CAUCUS_SIMPLE") throw new ErrorUso("No hay nadie con la palabra.", 409);
+        // Se descuenta de lo consumido: así no cambia el tiempo por orador de los siguientes.
+        actualizar({
+          cronoConsumidoMs: Math.min(pausado(s, ahora).cronoConsumidoMs, s.cronoDuracionSeg * 1000) - a.segundos * 1000,
+          cronoInicio: s.cronoInicio ? ahoraIso : null,
+        });
+        return;
+      case "pantalla": {
+        if (a.escena && !["EN_VIVO", "QR", "AVISO", "RECESO"].includes(a.escena)) throw new ErrorUso("Datos no válidos.");
+        if (a.aviso !== undefined) s.aviso = a.aviso.slice(0, 400);
+        if (a.notas !== undefined) s.notas = a.notas.slice(0, 5000);
+        if (a.escena) s.escena = a.escena;
+        if (a.presentando !== undefined && a.presentando !== s.presentando) {
+          s.presentando = a.presentando;
+          log(a.presentando ? "pantalla.abierta" : "pantalla.cerrada");
+        }
+        return;
+      }
       case "crono.duracion":
-        if (s.momento !== "DEBATE_GENERAL") throw new ErrorUso("El tiempo por orador del caucus lo fija la moción.", 409);
+        if (s.momento !== "DEBATE_GENERAL" && s.momento !== "ANTEPROYECTOS") throw new ErrorUso("El tiempo por orador del caucus lo fija la moción.", 409);
         if (!Number.isInteger(a.segundos) || a.segundos < 10 || a.segundos > 900) throw new ErrorUso("Datos no válidos.");
         actualizar({ cronoDuracionSeg: a.segundos });
         log("sala.tiempo_orador", { segundos: a.segundos });
@@ -209,7 +336,7 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
         if (!sol || sol.comiteId !== comiteId) throw new ErrorUso("No encontrado.", 404);
         if (sol.estado !== "PENDIENTE") return;
         if (a.accion === "solicitud.aprobar") {
-          if (s.momento !== "DEBATE_GENERAL" && s.momento !== "CAUCUS_MODERADO") throw new ErrorUso("Ahora no hay lista de oradores.", 409);
+          if (!usaLista(s.momento)) throw new ErrorUso("Ahora no hay lista de oradores.", 409);
           const lista = listaActiva(db, comiteId, s.momento);
           const ya = db.turnos.some((t) => t.listaId === lista.id && t.delegacionId === sol.delegacionId && (t.estado === "EN_ESPERA" || t.estado === "HABLANDO"));
           if (!ya) {
@@ -251,7 +378,7 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
           const propone = m.propuestaPorId ? db.delegaciones.find((x) => x.id === m.propuestaPorId) : null;
           m.estado = "EN_VOTACION";
           db.votaciones.push({
-            ...base, mocionId: m.id, mayoria: m.mayoria, deFondo: a.deFondo ?? m.tipo === "VOTACION_RESOLUCION", nominal: a.nominal ?? false,
+            ...base, mocionId: m.id, mayoria: m.mayoria, deFondo: a.deFondo ?? (m.tipo === "VOTACION_RESOLUCION" || m.tipo === "ENMIENDA"), nominal: a.nominal ?? false,
             titulo: `${nombreMocion(m.tipo)}${propone ? ` de ${propone.nombre}` : ""}${m.tema ? ` sobre ${m.tema.charAt(0).toLocaleLowerCase("es")}${m.tema.slice(1)}` : ""}`,
             detalle: detalleTiempos(m.duracionSeg, m.tiempoPorOradorSeg) || null,
           });
@@ -277,7 +404,8 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
           return;
         }
         const asis = sesionAbierta ? db.asistencias.filter((x) => x.sesionId === sesionAbierta.id) : [];
-        const presentes = new Set(asis.filter((x) => x.estado !== "A").map((x) => x.delegacionId));
+        const sinVoto = new Set(db.delegaciones.filter((x) => x.comiteId === comiteId && x.sinVoto).map((x) => x.id));
+        const presentes = new Set(asis.filter((x) => x.estado !== "A" && !sinVoto.has(x.delegacionId)).map((x) => x.delegacionId));
         const votos = db.votos.filter((x) => x.votacionId === v.id && presentes.has(x.delegacionId)).map((x) => x.sentido);
         const r = resultadoVotacion(v.mayoria, presentes.size, votos);
         Object.assign(v, { estado: "CERRADA", cerradaEn: ahoraIso, aprobada: r.aprobada, favor: r.favor, contra: r.contra, abstencion: r.abstencion, presentes: presentes.size });
@@ -289,7 +417,7 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
           sesionAbierta.fin = ahoraIso;
           actualizar(aplicarMomento(db, s, "ASISTENCIA", ahora));
         } else if (!(m && r.aprobada && m.tipo === "CIERRE_DEBATE")) {
-          actualizar(aplicarMomento(db, s, "DEBATE_GENERAL", ahora));
+          actualizar(aplicarMomento(db, s, s.momentoPrevio === "ANTEPROYECTOS" ? "ANTEPROYECTOS" : "DEBATE_GENERAL", ahora));
         }
         return;
       }
@@ -297,6 +425,7 @@ export function ejecutarAccion(yo: Yo, comiteId: string, a: AccionSala) {
         const v = db.votaciones.find((x) => x.comiteId === comiteId && x.estado === "ABIERTA");
         if (!v) throw new ErrorUso("No hay una votación abierta.", 409);
         const d = delegacionDelComite(a.delegacionId);
+        if (d.sinVoto) throw new ErrorUso(`${d.nombre} no vota.`, 409);
         if (a.sentido === null) {
           db.votos = db.votos.filter((x) => !(x.votacionId === v.id && x.delegacionId === d.id));
           return;
@@ -325,7 +454,7 @@ export function accionPalabra(yo: Yo, accion: "levantar" | "bajar" | "salir") {
     const sesion = s?.sesionActualId ? db.sesiones.find((x) => x.id === s.sesionActualId) : null;
     if (accion === "levantar") {
       if (!s || !sesion || sesion.fin) throw new ErrorUso("No hay una sesión en curso.", 409);
-      if (s.momento !== "DEBATE_GENERAL" && s.momento !== "CAUCUS_MODERADO") throw new ErrorUso("Ahora no se está armando la lista de oradores.", 409);
+      if (!usaLista(s.momento)) throw new ErrorUso("Ahora no se está armando la lista de oradores.", 409);
       if (estadoDe(db, sesion.id, delegacionId) === "A") throw new ErrorUso("Tu delegación figura como ausente. Avísale a la mesa.", 409);
       if (db.solicitudes.some((p) => p.comiteId === comiteId && p.delegacionId === delegacionId && p.estado === "PENDIENTE")) return;
       const lista = db.listas.filter((l) => l.comiteId === comiteId && l.activa && l.momento === s.momento).sort((a, b) => b.creadaEn.localeCompare(a.creadaEn))[0];
@@ -350,6 +479,7 @@ export function votar(yo: Yo, votacionId: string, sentido: Sentido) {
     const del = yo.delegacion;
     assertPuede(yo, "voto.emitir", { comiteId: v.comiteId, delegacionId: del?.id });
     if (v.estado !== "ABIERTA") throw new ErrorUso("La votación ya está cerrada.", 409);
+    if (db.delegaciones.find((x) => x.id === del!.id)?.sinVoto) throw new ErrorUso("Tu puesto no vota.", 409);
     const s = db.salas.find((x) => x.comiteId === v.comiteId);
     const sesion = s?.sesionActualId ? db.sesiones.find((x) => x.id === s.sesionActualId) : null;
     const estado = sesion && !sesion.fin ? estadoDe(db, sesion.id, del!.id) : null;

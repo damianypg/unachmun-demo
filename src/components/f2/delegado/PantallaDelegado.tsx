@@ -3,8 +3,10 @@
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { EstadoDelegado } from "@/lib/f2/delegado";
+import { usaLista } from "@/lib/f2/sala";
 import { formatoReloj, restanteMs, textoPosicion } from "@/lib/f2/calculos";
 import { diaClave, hora } from "@/lib/f2/fechas";
+import { VERBALES_POR_ESCRITA } from "@/lib/f2/amonestaciones";
 import { Bandera } from "@/components/f2/Bandera";
 import { conBase } from "@/demo/sesion";
 import { AvisoConexion, useEnVivo } from "@/components/f2/EnVivo";
@@ -74,7 +76,7 @@ export function PantallaDelegado({ inicial }: { inicial: EstadoDelegado }) {
   if (e.votacion) {
     const v = e.votacion;
     const mio = e.yo.voto?.sentido ?? null;
-    const ausente = e.yo.estado === "A";
+    const ausente = e.yo.estado === "A" || e.yo.sinVoto;
     const sinAbstencion = v.deFondo && e.yo.estado === "PV";
     const SEL = {
       FAVOR: { background: "#00306F", color: "#FEFEFE", border: "2px solid #00306F" },
@@ -107,7 +109,7 @@ export function PantallaDelegado({ inicial }: { inicial: EstadoDelegado }) {
           </div>
           {ausente ? (
             <p className="m-0 rounded-[6px] border border-[#E6B999] bg-[#FBE3D6] px-3.5 py-3 text-[14px] text-[#7A3410]">
-              Tu delegación figura como ausente en esta sesión y no puede votar. Si estás en la sala, avísale a la mesa.
+              {e.yo.sinVoto ? "Tu puesto participa sin voto. Aquí puedes seguir la votación." : "Tu delegación figura como ausente en esta sesión y no puede votar. Si estás en la sala, avísale a la mesa."}
             </p>
           ) : (
             <div role="radiogroup" aria-label="Tu voto" className="flex flex-col gap-2.5">
@@ -156,7 +158,7 @@ export function PantallaDelegado({ inicial }: { inicial: EstadoDelegado }) {
 
   // ── Debate (maqueta Delegado.dc.html) ──────────────────────────────────────────────────────────
   const sesionAbierta = e.sesion && !e.sesion.fin;
-  const hayLista = e.momento === "DEBATE_GENERAL" || e.momento === "CAUCUS_MODERADO";
+  const hayLista = usaLista(e.momento);
   const paso = e.yo.pidiendo ? 1 : e.yo.posicion > 0 ? 2 : 0;
   const arriba = paso === 1;
   const turno = e.estrado.turno;
@@ -190,6 +192,7 @@ export function PantallaDelegado({ inicial }: { inicial: EstadoDelegado }) {
             </div>
             <div className="font-anton text-[46px] uppercase leading-none tracking-[.02em] [overflow-wrap:anywhere]">{e.yo.nombre}</div>
             <div className="mt-1.5 text-[14px] opacity-85">{e.yo.delegado}</div>
+            {e.yo.sinVoto && <div className="mt-1 text-[13px] text-[#E8D8A8]">Participa sin voto</div>}
           </div>
           <div className="palo w-2.5 bg-[#9FB2C6]" style={{ height: arriba ? 34 : 16 }} aria-hidden="true" />
         </div>
@@ -226,6 +229,13 @@ export function PantallaDelegado({ inicial }: { inicial: EstadoDelegado }) {
         </button>
         {avisoError}
 
+        {(e.amonestaciones.verbales > 0 || e.amonestaciones.escritas > 0) && (
+          <Link href="/plataforma/delegado/perfil" className="flex min-h-[44px] items-center gap-3 rounded-[6px] border border-[#E6B999] bg-[#FBE3D6] px-3.5 py-3 text-[14px] no-underline" style={{ color: "#7A3410" }}>
+            <span className="flex-1"><strong className="block">{e.amonestaciones.escritas ? "Tienes una amonestación escrita" : `Tienes ${e.amonestaciones.verbales} de ${VERBALES_POR_ESCRITA} amonestaciones verbales`}</strong>Solo la ven tú y la mesa.</span>
+            <span className="font-bold underline">Ver</span>
+          </Link>
+        )}
+
         <div className="flex flex-col rounded-[6px] border border-[#D5DEE7] bg-[#FBFCFD]">
           {doc && (
             <Link href="/plataforma/delegado/documentos" className="flex min-h-[44px] items-center gap-3 border-b border-[#E3EAF1] p-3.5 no-underline" style={{ color: "#042341" }}>
@@ -242,7 +252,7 @@ export function PantallaDelegado({ inicial }: { inicial: EstadoDelegado }) {
           )}
           <Link href="/plataforma/delegado/notas" className="flex min-h-[44px] items-center gap-3 p-3.5 no-underline" style={{ color: "#042341" }}>
             <div className="flex-1">
-              <div className="font-bold">Notas diplomáticas</div>
+              <div className="font-bold">{e.momento === "ANTEPROYECTOS" ? "Mensajes y enmiendas" : "Mensajes"}</div>
               <div className="flex items-center gap-1.5 text-[13px] text-[#4C6178]">
                 {e.notas.ultima ? (
                   <>
@@ -250,7 +260,7 @@ export function PantallaDelegado({ inicial }: { inicial: EstadoDelegado }) {
                     {e.notas.ultima.de} te escribió {haceCuanto(e.notas.ultima.hora, ahora)}
                   </>
                 ) : (
-                  "Todavía no recibes notas"
+                  "Todavía no recibes mensajes"
                 )}
               </div>
             </div>

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Bandera } from "@/components/f2/Bandera";
 
-type Fila = { id: string; nombre: string; iso: string | null; delegado: string | null; total: number; porCriterio: Record<string, number> };
+type Fila = { id: string; nombre: string; iso: string | null; delegado: string | null; total: number; porCriterio: Record<string, number>; fuera: boolean };
 
 /** Tabla de puntajes editable (0 a máx.). Se guarda al salir de cada casilla. */
 export function TablaPuntajes({ comiteId, filas, criterios, max, edita }: { comiteId: string; filas: Fila[]; criterios: readonly string[]; max: number; edita: boolean }) {
@@ -40,7 +40,7 @@ export function TablaPuntajes({ comiteId, filas, criterios, max, edita }: { comi
           <tbody>
             {filas.map((f) => (
               <tr key={f.id} className="border-t border-[#E3EAF1]">
-                <td className="px-5 py-2"><span className="flex items-center gap-3"><Bandera iso={f.iso} nombre={f.nombre} ancho={28} alto={21} /><span><span className="block font-bold">{f.nombre}</span><span className="text-[13px] text-[#4C6178]">{f.delegado ?? "Sin delegado"}</span></span></span></td>
+                <td className="px-5 py-2"><span className="flex items-center gap-3"><Bandera iso={f.iso} nombre={f.nombre} ancho={28} alto={21} /><span><span className="block font-bold">{f.nombre}</span><span className="text-[13px] text-[#4C6178]">{f.delegado ?? "Sin delegado"}</span>{f.fuera && <span className="block text-[13px] font-bold text-[#8A3A12]">Fuera de premios por amonestación escrita</span>}</span></span></td>
                 {criterios.map((c) => (
                   <td key={c} className="px-2 py-2 text-center">
                     {edita ? (

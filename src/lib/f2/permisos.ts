@@ -36,6 +36,7 @@ export type Accion =
   | "prorroga.otorgar"
   | "nota.moderar"
   | "puntaje.editar"
+  | "amonestacion.ver" // la mesa del comité, Secretaría General y Dirección Académica (la persona ve solo las suyas)
   | "documento.descargarTodos"
   // Documentos
   | "documento.subir"
@@ -93,6 +94,8 @@ export function puede(a: Actor | null, accion: Accion, r: Recurso = {}): boolean
       return superadmin || esMesaDe(a, r.comiteId);
     case "puntaje.editar":
       return superadmin || esMesaDe(a, r.comiteId) || (a.rol === "ORGANIZADOR" && a.area === "ACADEMICO" && !!r.comiteId);
+    case "amonestacion.ver":
+      return superadmin || esMesaDe(a, r.comiteId) || (a.rol === "ORGANIZADOR" && (a.area === "SECRETARIA_GENERAL" || a.area === "ACADEMICO"));
     case "documento.descargarTodos":
       return esOrg(a) || esMesaDe(a, r.comiteId);
 

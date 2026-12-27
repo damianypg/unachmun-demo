@@ -9,7 +9,7 @@ const ICONOS: Record<Pestana, React.ReactNode> = {
   notas: <path d="M4 6h16v10H9l-5 4z" />,
   perfil: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-4 4-6 8-6s7 2 8 6" /></>,
 };
-const NOMBRES: Record<Pestana, string> = { sesion: "Sesión", documentos: "Documentos", notas: "Notas", perfil: "Perfil" };
+const NOMBRES: Record<Pestana, string> = { sesion: "Sesión", documentos: "Documentos", notas: "Mensajes", perfil: "Perfil" };
 const RUTAS: Record<Pestana, string> = { sesion: "/plataforma/delegado", documentos: "/plataforma/delegado/documentos", notas: "/plataforma/delegado/notas", perfil: "/plataforma/delegado/perfil" };
 
 /** Cabecera del celular: insignia del comité, comité y una línea de estado; a la derecha, la campana o la bandera. */
@@ -28,7 +28,7 @@ export function CabeceraDelegado({ romano, color, comite, linea, derecha }: { ro
 
 export function Campana({ pendientes }: { pendientes: number }) {
   return (
-    <Link href="/plataforma/delegado/notas" aria-label={pendientes ? `Notas, ${pendientes} sin leer` : "Notas"} className="relative flex h-11 w-11 items-center justify-center" style={{ color: "#042341" }}>
+    <Link href="/plataforma/delegado/notas" aria-label={pendientes ? `Mensajes, ${pendientes} sin leer` : "Mensajes"} className="relative flex h-11 w-11 items-center justify-center" style={{ color: "#042341" }}>
       <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
         <path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8" />
         <path d="M10 20a2 2 0 0 0 4 0" />

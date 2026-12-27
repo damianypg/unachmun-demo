@@ -1,9 +1,9 @@
 /**
  * "Sesión" de la demo: no hay contraseñas. Se guarda qué cuenta eligió la persona en la pantalla de entrada.
  * Cada pestaña recuerda la suya (sessionStorage), así se puede tener la mesa en una pestaña y un delegado en otra.
- * Una pestaña nueva (por ejemplo «Proyectar en sala») usa la última cuenta elegida.
+ * Una pestaña nueva (por ejemplo la pantalla de la sala) usa la última cuenta elegida.
  */
-import { leer } from "./db";
+import { leer, mutar } from "./db";
 import type { Actor } from "@/lib/f2/permisos";
 
 export type Yo = Actor & { nombre: string; correo: string; sesionId: string };
@@ -57,6 +57,14 @@ export function actorDe(usuarioId: string | null): Yo | null {
 }
 
 export const yoActual = () => actorDe(cuentaElegida());
+
+/** El delegado entró a la sesión con su cuenta: la mesa lo ve «En línea» (la asistencia la marca la mesa). */
+export function marcarConexion(usuarioId: string) {
+  mutar((db) => {
+    const d = db.delegaciones.find((x) => x.delegadoId === usuarioId);
+    if (d) d.conectadaEn = new Date().toISOString();
+  });
+}
 
 /** Página de inicio según el rol (igual que inicioPara del servidor). */
 export function inicioPara(a: Actor) {

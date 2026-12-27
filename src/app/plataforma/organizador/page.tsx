@@ -20,7 +20,8 @@ export default function Organizador() {
   const { yo } = useYo();
   if (!yo) return null;
   const gestiona = puede(yo, "organizacion.gestionar");
-  const { filas, alertas, resumen } = panelGeneral();
+  const { filas, alertas: todas, resumen } = panelGeneral();
+  const alertas = todas.filter((a) => a.tipo !== "amonestacion" || puede(yo, "amonestacion.ver"));
   return (
     <main className="mx-auto flex max-w-[1400px] flex-col gap-7 px-6 pb-12 pt-7">
       <div className="flex flex-wrap items-end justify-between gap-3">
@@ -50,6 +51,9 @@ export default function Organizador() {
               </div>
               {a.tipo === "quorum" && (
                 <Link href={`/plataforma/comite/${a.comiteId}`} className="flex min-h-[44px] items-center rounded-[4px] border border-[#00306F] px-3 text-[14px] font-bold no-underline">Ver comité</Link>
+              )}
+              {a.tipo === "amonestacion" && (
+                <Link href="/plataforma/organizador/amonestaciones" className="flex min-h-[44px] items-center rounded-[4px] border border-[#00306F] px-3 text-[14px] font-bold no-underline">Ver detalle</Link>
               )}
               {a.tipo === "documentos" && gestiona && (
                 <BotonAccion url={`/api/plazos/${a.plazoId}/recordar`} texto="Recordarles" exito="Enviado a {enviados}" />

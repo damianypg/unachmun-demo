@@ -1,4 +1,4 @@
-import { leer } from "@/demo/db";
+import { leer, MESA } from "@/demo/db";
 import { hora } from "./fechas";
 
 /** Datos de la cabecera de un comité (nombre, sesión en curso y contadores de la navegación). */
@@ -13,13 +13,14 @@ export function cabeceraComite(comiteId: string) {
   const documentos = plazo
     ? db.delegaciones.filter((d) => d.comiteId === comiteId && d.delegadoId && !db.documentos.some((x) => x.plazoId === plazo.id && x.delegacionId === d.id)).length
     : 0;
-  const notas = db.notas.filter((n) => n.comiteId === comiteId && n.estado === "PENDIENTE").length;
+  const enmiendas = sala?.momento === "ANTEPROYECTOS" ? db.enmiendas.filter((x) => x.comiteId === comiteId && x.estado === "PENDIENTE").length : 0;
+  const mensajes = enmiendas + db.notas.filter((n) => n.comiteId === comiteId && (n.estado === "PENDIENTE" || (n.paraId === MESA && !n.respondidaEn))).length;
   const sesionTexto = sesion
     ? sesion.fin
       ? `Sesión ${sesion.numero} de ${comite.totalSesiones}, terminó a las ${hora(sesion.fin)}`
       : `Sesión ${sesion.numero} de ${comite.totalSesiones}, empezó a las ${hora(sesion.inicio)}`
     : "Sin sesión en curso";
-  return { comite, sesionTexto, contadores: { documentos, notas } };
+  return { comite, sesionTexto, presentando: !!sala?.presentando, contadores: { documentos, mensajes } };
 }
 
 export const inicialesPersona = (nombre: string) =>

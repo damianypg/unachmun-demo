@@ -3,13 +3,14 @@
  * intercepta esa llamada y se responde desde el navegador con la misma forma JSON ({ ok, error, … }).
  * No se envía nada a ningún servidor, no hay correos ni archivos reales.
  */
-import { leer, mutar, nuevoId, registrar } from "./db";
+import { leer, MESA, mutar, nuevoId, registrar, type Amonestacion, type DB } from "./db";
 import { ErrorUso } from "./errores";
 import { yoActual, type Yo } from "./sesion";
 import { descargar } from "./descargas";
 import { assertPuede, ErrorPermiso, puede, rolesQuePuedeInvitar, type Rol } from "@/lib/f2/permisos";
 import { accionPalabra, ejecutarAccion, votar, type AccionSala } from "@/lib/f2/acciones-sala";
 import { estadoSala } from "@/lib/f2/sala";
+import { cuentaDe, VERBALES_POR_ESCRITA } from "@/lib/f2/amonestaciones";
 import { estadoDelegado } from "@/lib/f2/delegado";
 import { CRITERIOS, MAX_PUNTAJE } from "@/lib/f2/puntajes";
 import { desdeLocal, fechaLarga } from "@/lib/f2/fechas";
@@ -26,6 +27,11 @@ function fecha(v: unknown) {
   const d = /[zZ]|[+-]\d{2}:?\d{2}$/.test(s) ? new Date(s) : desdeLocal(s);
   if (!d || Number.isNaN(d.getTime())) throw new ErrorUso("Fecha no válida.");
   return d;
+}
+
+/** Mensajes y enmiendas se cierran mientras se vota. */
+function assertMensajesAbiertos(db: DB, comiteId: string) {
+  if (db.salas.find((s) => s.comiteId === comiteId)?.momento === "VOTACION") throw new ErrorUso("Los mensajes están cerrados mientras se vota.", 409);
 }
 
 const RUTAS: [string, string, Manejador][] = [
@@ -64,6 +70,12 @@ const RUTAS: [string, string, Manejador][] = [
     if (!t) throw new ErrorUso("Escribe la nota.");
     if (t.length > 1000) throw new ErrorUso("La nota es demasiado larga.");
     return mutar((db) => {
+      assertMensajesAbiertos(db, de!.comiteId);
+      if (cuerpo.paraId === MESA) {
+        const id = nuevoId(db, "n"), ahora = new Date().toISOString();
+        db.notas.push({ id, comiteId: de!.comiteId, deId: de!.id, paraId: MESA, texto: t, estado: "ENTREGADA", creadaEn: ahora, moderadaEn: ahora, leidaEn: null });
+        return { id };
+      }
       const para = db.delegaciones.find((x) => x.id === cuerpo.paraId);
       if (!para || para.comiteId !== de!.comiteId) throw noEncontrado();
       if (para.id === de!.id) throw new ErrorUso("No puedes escribirte a ti mismo.");
@@ -87,9 +99,94 @@ const RUTAS: [string, string, Manejador][] = [
       if (!nota) throw noEncontrado();
       assertPuede(yo, "nota.moderar", { comiteId: nota.comiteId });
       if (nota.estado !== "PENDIENTE") throw new ErrorUso("Esa nota ya fue moderada.", 409);
+      assertMensajesAbiertos(db, nota.comiteId);
       const entregar = cuerpo.decision === "ENTREGAR";
-      Object.assign(nota, { estado: entregar ? "ENTREGADA" : "RECHAZADA", moderadaEn: new Date().toISOString() });
-      registrar(db, { usuarioId: yo.id, comiteId: nota.comiteId, accion: entregar ? "nota.entregada" : "nota.rechazada", detalle: { notaId: nota.id } });
+      const motivo = texto(cuerpo.motivo).slice(0, 200);
+      if (!entregar && !motivo) throw new ErrorUso("Elige el motivo del rechazo.");
+      Object.assign(nota, { estado: entregar ? "ENTREGADA" : "RECHAZADA", moderadaEn: new Date().toISOString(), motivo: entregar ? null : motivo });
+      registrar(db, { usuarioId: yo.id, comiteId: nota.comiteId, accion: entregar ? "nota.entregada" : "nota.rechazada", detalle: { notaId: nota.id, motivo: entregar ? null : motivo } });
+    });
+  }],
+  // La mesa responde a quien le escribió
+  ["POST", "/api/notas/:id/responder", ({ yo, p, cuerpo }) => {
+    const t = texto(cuerpo.texto).slice(0, 1000);
+    if (!t) throw new ErrorUso("Escribe la respuesta.");
+    mutar((db) => {
+      const nota = db.notas.find((n) => n.id === p.id);
+      if (!nota || nota.paraId !== MESA) throw noEncontrado();
+      assertPuede(yo, "nota.moderar", { comiteId: nota.comiteId });
+      if (!db.delegaciones.some((d) => d.id === nota.deId)) throw new ErrorUso("Esa persona ya no está en el comité.", 409);
+      const ahora = new Date().toISOString();
+      nota.respondidaEn = ahora;
+      db.notas.push({ id: nuevoId(db, "n"), comiteId: nota.comiteId, deId: MESA, paraId: nota.deId, texto: t, estado: "ENTREGADA", creadaEn: ahora, moderadaEn: ahora, leidaEn: null });
+    });
+  }],
+
+  // ── Enmiendas ──
+  ["POST", "/api/enmiendas", ({ yo, cuerpo }) => {
+    const de = yo.delegacion;
+    assertPuede(yo, "nota.enviar", { comiteId: de?.comiteId, delegacionId: de?.id });
+    const tipo = cuerpo.tipo;
+    const clausula = texto(cuerpo.clausula).slice(0, 120), t = texto(cuerpo.texto).slice(0, 1000);
+    if (tipo !== "AGREGAR" && tipo !== "MODIFICAR" && tipo !== "ELIMINAR") throw new ErrorUso("Elige qué hace la enmienda.");
+    if (!clausula) throw new ErrorUso("Escribe qué cláusula cambia.");
+    if (!t && tipo !== "ELIMINAR") throw new ErrorUso("Escribe el texto de la enmienda.");
+    return mutar((db) => {
+      if (db.salas.find((s) => s.comiteId === de!.comiteId)?.momento !== "ANTEPROYECTOS") throw new ErrorUso("Las enmiendas se abren en la etapa de anteproyectos.", 409);
+      const id = nuevoId(db, "e");
+      db.enmiendas.push({ id, comiteId: de!.comiteId, deId: de!.id, tipo, clausula, texto: t, estado: "PENDIENTE", motivo: null, creadaEn: new Date().toISOString(), revisadaEn: null });
+      registrar(db, { usuarioId: yo.id, comiteId: de!.comiteId, accion: "enmienda.presentada", detalle: { clausula } });
+      return { id };
+    });
+  }],
+  ["POST", "/api/enmiendas/:id/revisar", ({ yo, p, cuerpo }) => {
+    mutar((db) => {
+      const e = db.enmiendas.find((x) => x.id === p.id);
+      if (!e) throw noEncontrado();
+      assertPuede(yo, "nota.moderar", { comiteId: e.comiteId });
+      if (e.estado !== "PENDIENTE") throw new ErrorUso("Esa enmienda ya fue revisada.", 409);
+      if (db.salas.find((s) => s.comiteId === e.comiteId)?.momento !== "ANTEPROYECTOS") throw new ErrorUso("Las enmiendas se revisan en la etapa de anteproyectos.", 409);
+      const admitir = cuerpo.decision === "ADMITIR";
+      const motivo = texto(cuerpo.motivo).slice(0, 200);
+      if (!admitir && !motivo) throw new ErrorUso("Elige el motivo.");
+      const ahora = new Date().toISOString();
+      Object.assign(e, { estado: admitir ? "ADMITIDA" : "DEVUELTA", motivo: admitir ? null : motivo, revisadaEn: ahora });
+      // Una enmienda admitida pasa a la lista de mociones, lista para votarse.
+      if (admitir) {
+        const propone = db.delegaciones.some((d) => d.id === e.deId) ? e.deId : null;
+        db.mociones.push({ id: nuevoId(db, "mo"), comiteId: e.comiteId, tipo: "ENMIENDA", tema: e.clausula, propuestaPorId: propone, duracionSeg: null, tiempoPorOradorSeg: null, mayoria: "SIMPLE", estado: "PROPUESTA", creadaEn: ahora });
+      }
+      registrar(db, { usuarioId: yo.id, comiteId: e.comiteId, accion: admitir ? "enmienda.admitida" : "enmienda.devuelta", detalle: { clausula: e.clausula, motivo: admitir ? null : motivo } });
+    });
+  }],
+
+  // ── Amonestaciones ──
+  ["POST", "/api/comites/:id/amonestaciones", ({ yo, p, cuerpo }) => {
+    assertPuede(yo, "sala.gestionar", { comiteId: p.id });
+    const tipo = cuerpo.tipo;
+    const motivo = texto(cuerpo.motivo).slice(0, 120), detalle = texto(cuerpo.detalle).slice(0, 1000) || null;
+    if (tipo !== "VERBAL" && tipo !== "ESCRITA") throw new ErrorUso("Elige si es verbal o escrita.");
+    if (!motivo) throw new ErrorUso("Elige el motivo.");
+    if (!detalle && (tipo === "ESCRITA" || motivo === "Otro")) throw new ErrorUso("Escribe qué pasó.");
+    return mutar((db) => {
+      const del = db.delegaciones.find((x) => x.id === cuerpo.delegacionId);
+      if (!del || del.comiteId !== p.id) throw noEncontrado();
+      const persona = db.usuarios.find((u) => u.id === del.delegadoId);
+      const quien = del.delegadoId ?? del.id;
+      const sala = db.salas.find((s) => s.comiteId === p.id);
+      const base = {
+        comiteId: p.id!, delegacionId: del.id, pais: del.nombre, codigoIso: del.codigoIso, usuarioId: del.delegadoId, persona: persona?.nombre ?? del.nombre,
+        sesion: db.sesiones.find((s) => s.id === sala?.sesionActualId)?.numero ?? null, creadaEn: new Date().toISOString(),
+      };
+      const nueva: Amonestacion = { ...base, id: nuevoId(db, "w"), tipo, motivo, detalle, automatica: false };
+      db.amonestaciones.push(nueva);
+      registrar(db, { usuarioId: yo.id, comiteId: p.id, accion: "amonestacion", detalle: { delegacion: del.nombre, persona: base.persona, tipo: tipo === "VERBAL" ? "verbal" : "escrita", motivo } });
+      const escala = tipo === "VERBAL" && cuentaDe(db.amonestaciones, p.id!, quien).verbales === 0;
+      if (escala) {
+        db.amonestaciones.push({ ...base, id: nuevoId(db, "w"), tipo: "ESCRITA", motivo: `Acumuló ${VERBALES_POR_ESCRITA} verbales`, detalle: null, automatica: true });
+        registrar(db, { usuarioId: null, comiteId: p.id, accion: "amonestacion", detalle: { delegacion: del.nombre, persona: base.persona, tipo: "escrita", motivo: `Acumuló ${VERBALES_POR_ESCRITA} verbales` } });
+      }
+      return { escala };
     });
   }],
 

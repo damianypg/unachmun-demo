@@ -1,5 +1,6 @@
-import { leer } from "@/demo/db";
+import { leer, MESA } from "@/demo/db";
 import type { Yo } from "@/demo/sesion";
+import { cuentaDe } from "./amonestaciones";
 import { assertPuede } from "./permisos";
 import { estadoSala } from "./sala";
 
@@ -30,7 +31,7 @@ export function estadoDelegado(yo: Yo) {
   const entregadas = db.notas.filter((n) => n.paraId === delegacionId && n.estado === "ENTREGADA");
   const noLeidas = entregadas.filter((n) => !n.leidaEn).length;
   const ultima = [...entregadas].sort((a, b) => (b.moderadaEn ?? "").localeCompare(a.moderadaEn ?? ""))[0];
-  const deUltima = ultima ? db.delegaciones.find((x) => x.id === ultima.deId) : null;
+  const deUltima = !ultima ? null : ultima.deId === MESA ? { nombre: "La mesa", codigoIso: null } : db.delegaciones.find((x) => x.id === ultima.deId);
   const miVoto = sala.votacion ? db.votos.find((v) => v.votacionId === sala.votacion!.id && v.delegacionId === delegacionId) : null;
 
   return {
@@ -38,11 +39,13 @@ export function estadoDelegado(yo: Yo) {
     pedidos: [],
     mociones: [],
     yo: {
-      delegacionId, nombre: propia.nombre, iso: propia.iso, delegado: propia.delegado, estado: propia.estado,
+      delegacionId, nombre: propia.nombre, iso: propia.iso, delegado: propia.delegado, estado: propia.estado, sinVoto: propia.sinVoto,
       pidiendo, posicion, hablando: propia.hablando,
       voto: miVoto ? { sentido: miVoto.sentido, hora: miVoto.actualizadoEn } : null,
     },
     documento,
+    /** Solo las de esta persona: nadie más del comité las ve. */
+    amonestaciones: { ...cuentaDe(db.amonestaciones, comiteId, yo.id), lista: db.amonestaciones.filter((a) => a.comiteId === comiteId && a.usuarioId === yo.id).sort((a, b) => b.creadaEn.localeCompare(a.creadaEn)) },
     notas: { noLeidas, ultima: ultima && deUltima ? { de: deUltima.nombre, iso: deUltima.codigoIso, hora: ultima.moderadaEn ?? ultima.creadaEn } : null },
   };
 }

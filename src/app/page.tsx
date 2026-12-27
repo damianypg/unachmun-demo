@@ -1,13 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { leer } from "@/demo/db";
 import { actorDe, elegirCuenta, inicioPara } from "@/demo/sesion";
 import { useYo, Cargando } from "@/demo/hooks";
 import { Marco } from "@/components/f2/Marco";
 import { Insignia } from "@/components/f2/Insignia";
-import { Bandera } from "@/components/f2/Bandera";
 import { NOMBRE_AREA, NOMBRE_ROL } from "@/lib/f2/personas";
 
 type Rol = "mesa" | "delegado" | "organizador";
@@ -15,9 +15,9 @@ const tarjeta = "rounded-[6px] border border-[#D5DEE7] bg-[#FBFCFD]";
 const fila = "flex min-h-[52px] w-full items-center gap-3 border-0 border-t border-[#E3EAF1] bg-transparent px-4 py-2 text-left text-[15px] text-[#042341] hover:bg-[#F5F8FB]";
 
 const ROLES: { id: Rol; titulo: string; texto: string }[] = [
-  { id: "mesa", titulo: "Mesa directiva", texto: "Dirige la sesión: asistencia, lista de oradores, cronómetro, mociones y votaciones." },
-  { id: "delegado", titulo: "Delegado", texto: "El celular de una delegación: levantar el cartel, votar, documentos y notas." },
-  { id: "organizador", titulo: "Comité organizador", texto: "Panel de los 9 comités, alertas, personas, asignación de países y premiaciones." },
+  { id: "mesa", titulo: "Presidencia", texto: "Asistencia, oradores, votaciones, mensajes, amonestaciones y la pantalla de la sala." },
+  { id: "delegado", titulo: "Delegado", texto: "Pedir la palabra, votar, y escribir mensajes o enmiendas desde el celular." },
+  { id: "organizador", titulo: "Comité organizador", texto: "Los 9 comités, avisos de amonestaciones, personas y premiaciones." },
 ];
 
 /** Pantalla de entrada de la demo: en vez de correo y contraseña, se elige un rol y una cuenta de prueba. */
@@ -31,6 +31,16 @@ export default function Entrada() {
     const yo = actorDe(usuarioId);
     if (yo) router.push(inicioPara(yo));
   }
+
+  // Enlace directo para cada presidencia: /?presidencia=5 entra al comité V sin pasar por la lista
+  useEffect(() => {
+    if (!listo) return;
+    const comite = leer().comites.find((c) => String(c.numero) === new URLSearchParams(window.location.search).get("presidencia"));
+    const m = comite && leer().mesa.find((x) => x.comiteId === comite.id && x.cargo === "PRESIDENCIA");
+    if (!m) return;
+    elegirCuenta(m.usuarioId);
+    router.replace(`/plataforma/comite/${comite.id}`);
+  }, [listo, router]);
 
   if (!listo) return <Cargando />;
   const db = leer();
@@ -46,13 +56,13 @@ export default function Entrada() {
           <div className="font-anton text-[26px] tracking-[.02em]">UNACHMUN IV</div>
         </div>
         <div>
-          <h1 className="m-0 text-[28px] font-extrabold">Demo de la plataforma de comités</h1>
+          <h1 className="m-0 text-[28px] font-extrabold">Panel de presidencias, versión de prueba</h1>
           <p className="mb-0 mt-1.5 text-[#4C6178]">
-            Elige un rol para entrar sin contraseña. Todo funciona en tu navegador con datos ficticios: lo que cambies se guarda solo aquí y puedes volver al inicio con «Reiniciar datos».
+            Elige un rol y entra sin contraseña. Lo que cambies se queda en este navegador y no le llega a nadie más. Para ver a la mesa y a un delegado a la vez, ábrelos en dos pestañas.
           </p>
         </div>
         <p role="note" className="m-0 rounded-[6px] border border-[#E6B999] bg-[#FBE3D6] px-4 py-3 text-[15px] font-semibold text-[#7A3410]">
-          Demo con datos ficticios, no guarda información real. Ningún nombre corresponde a una persona real y no se envían correos.
+          Todos los nombres son inventados. No escribas datos reales de nadie.
         </p>
 
         <div role="radiogroup" aria-label="Rol" className="grid gap-2.5" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(min(200px, 100%), 1fr))" }}>
@@ -78,7 +88,7 @@ export default function Entrada() {
         {rol === "mesa" && (
           <section aria-labelledby="h-mesa" className={tarjeta}>
             <h2 id="h-mesa" className="m-0 px-4 pb-2 pt-3.5 text-[17px] font-extrabold">Entra como presidencia de un comité</h2>
-            <p className="m-0 px-4 pb-3 text-[14px] text-[#4C6178]">El comité II tiene la situación más completa: caucus moderado en curso, lista de oradores, pedidos de palabra, documentos y notas.</p>
+            <p className="m-0 px-4 pb-3 text-[14px] text-[#4C6178]">Cada comité empieza en su lista de asistencia. El II ya está en pleno debate, por si quieres ver todo en movimiento.</p>
             {comites.map((c) => {
               const m = db.mesa.find((x) => x.comiteId === c.id && x.cargo === "PRESIDENCIA");
               if (!m) return null;
@@ -96,29 +106,14 @@ export default function Entrada() {
         {rol === "delegado" && (
           <section aria-labelledby="h-del" className={tarjeta}>
             <h2 id="h-del" className="m-0 px-4 pb-2 pt-3.5 text-[17px] font-extrabold">Entra como delegado</h2>
-            <p className="m-0 px-4 pb-3 text-[14px] text-[#4C6178]">
-              Consejo de Seguridad (universidad). Truco: abre la mesa del comité II en otra pestaña y mira cómo llega todo al instante.
-              Se ve mejor en un celular o con la ventana angosta.
-            </p>
-            {["c2", "c1"].map((cid) => {
-              const c = db.comites.find((x) => x.id === cid)!;
-              const dels = db.delegaciones.filter((d) => d.comiteId === cid && d.delegadoId && usuario(d.delegadoId).activada).sort((a, b) => a.orden - b.orden);
-              const contenido = dels.map((d) => (
-                <button key={d.id} type="button" onClick={() => entrar(d.delegadoId!)} className={fila}>
-                  <Bandera iso={d.codigoIso} nombre={d.nombre} ancho={36} alto={27} />
-                  <span className="flex-1"><span className="block font-bold">{d.nombre}</span><span className="text-[13px] text-[#4C6178]">{usuario(d.delegadoId!).nombre}</span></span>
-                  <span aria-hidden="true" className="text-[#4C6178]">→</span>
-                </button>
-              ));
-              return cid === "c2" ? (
-                <div key={cid}>{contenido}</div>
-              ) : (
-                <details key={cid} className="border-t border-[#D5DEE7]">
-                  <summary className="flex min-h-[48px] cursor-pointer items-center px-4 font-semibold">{c.romano}. {c.nombre}</summary>
-                  {contenido}
-                </details>
-              );
-            })}
+            <p className="m-0 px-4 pb-3 text-[14px] text-[#4C6178]">Elige tu comité y a quién representas. Se ve mejor en un celular o con la ventana angosta.</p>
+            {comites.map((c) => (
+              <Link key={c.id} href={`/sala?c=${c.codigo}`} className={`${fila} no-underline`} style={{ color: "#042341" }}>
+                <Insignia romano={c.romano} color={c.color} tam={36} />
+                <span className="flex-1"><span className="block font-bold">{c.nombre}</span><span className="text-[13px] text-[#4C6178]">Código {c.codigo}</span></span>
+                <span aria-hidden="true" className="text-[#4C6178]">→</span>
+              </Link>
+            ))}
           </section>
         )}
 
