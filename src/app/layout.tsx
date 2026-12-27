@@ -1,6 +1,7 @@
 import type { Metadata, Viewport } from "next";
 import { fontVars } from "./fonts";
 import { DemoRaiz } from "@/demo/DemoRaiz";
+import { RECUPERAR } from "@/demo/recuperar";
 import "./globals.css";
 import "./plataforma/plataforma.css";
 
@@ -16,6 +17,9 @@ export const viewport: Viewport = { themeColor: "#042341", width: "device-width"
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="es" className={fontVars}>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: RECUPERAR }} />
+      </head>
       <body>
         <DemoRaiz />
         {children}

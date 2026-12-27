@@ -120,7 +120,8 @@ export type DB = {
 };
 
 export const ESQUEMA = 2;
-const CLAVE = "unachmun-demo:db";
+/** Lleva el esquema: así una pestaña abierta con una versión anterior no pisa los datos de esta (ni al revés). */
+const CLAVE = `unachmun-demo:db:${ESQUEMA}`;
 
 /** "2026-12-02" en hora de Ecuador (UTC-5). */
 export const diaEcuador = (ms = Date.now()) => new Date(ms - 5 * 3600_000).toISOString().slice(0, 10);

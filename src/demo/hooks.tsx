@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import { suscribir, versionActual } from "./db";
-import { yoActual, type Yo } from "./sesion";
+import { conBase, yoActual, type Yo } from "./sesion";
 import { Marco } from "@/components/f2/Marco";
 
 /** Número que cambia cada vez que cambian los datos de la demo (en esta pestaña o en otra). */
@@ -26,7 +26,15 @@ export function useYo(): { listo: boolean; yo: Yo | null } {
 }
 
 export function Cargando() {
-  return <div className="p-8 text-center text-[#4C6178]" role="status">Cargando…</div>;
+  return (
+    <div className="p-8 text-center text-[#4C6178]" style={{ fontFamily: "var(--ff-opensans), system-ui, sans-serif" }}>
+      <p role="status" className="m-0">Cargando…</p>
+      {/* Aparece solo con CSS a los 6 s: sirve aunque el código de la página no haya llegado */}
+      <p className="tarda mb-0 mt-4">
+        ¿No abre? <a href={conBase("/?r=1")} className="font-bold text-[#00306F]">Vuelve a cargar la página</a>
+      </p>
+    </div>
+  );
 }
 
 /**

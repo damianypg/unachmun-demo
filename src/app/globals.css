@@ -14,3 +14,7 @@
   body { margin: 0; background: #EEF2F6; }
   a:focus-visible, button:focus-visible { outline: 2px solid #C9A064; outline-offset: 3px; }
 }
+
+/* Enlace para volver a cargar: aparece si «Cargando…» sigue en pantalla después de 6 segundos */
+.tarda { visibility: hidden; animation: tarda 0s 6s forwards; }
+@keyframes tarda { to { visibility: visible; } }
